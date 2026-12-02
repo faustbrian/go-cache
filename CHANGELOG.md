@@ -5,6 +5,12 @@ Versioning and keeps an Unreleased section at the top.
 
 ## [Unreleased]
 
+### Changed
+
+- Check the looked-up element directly in the memory backend and document
+  the cache-owned load context for the Golib lint floor. Behavior is
+  unchanged.
+
 ## [4.2.0] - 2026-10-29
 
 ### Added

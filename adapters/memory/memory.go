@@ -152,7 +152,7 @@ func (b *Backend) Set(
 		}
 		return false, nil
 	}
-	if found {
+	if existing != nil {
 		b.remove(existing)
 	}
 	evicted := 0
@@ -191,8 +191,8 @@ func (b *Backend) Delete(ctx context.Context, key string) (bool, error) {
 		b.mu.Unlock()
 		return false, cache.ErrClosed
 	}
-	element, found, expired := b.liveElement(key)
-	if !found {
+	element, _, expired := b.liveElement(key)
+	if element == nil {
 		retained := b.bytes
 		b.mu.Unlock()
 		if expired {

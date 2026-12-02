@@ -690,9 +690,9 @@ func TestSupersededLoadAllowsObserverReentrancy(t *testing.T) {
 	space := mustStringKeySpace(t)
 	var store *cache.Cache[string, string]
 	var gets atomic.Int32
-	observer := observerFunc(func(_ context.Context, event cache.Event) error {
+	observer := observerFunc(func(ctx context.Context, event cache.Event) error {
 		if event.Operation == cache.OperationGet && gets.Add(1) == 3 {
-			return store.Set(context.Background(), "key", "observer")
+			return store.Set(ctx, "key", "observer")
 		}
 		return nil
 	})
@@ -1207,7 +1207,7 @@ func (backend *cancellationIgnoringBackend) Set(
 	record cache.Record,
 	condition cache.Condition,
 ) (bool, error) {
-	return backend.recordingBackend.Set(context.Background(), key, record, condition)
+	return backend.recordingBackend.Set(context.Background(), key, record, condition) //nolint:contextcheck // this backend deliberately ignores caller cancellation.
 }
 
 func waitForSignal(t *testing.T, signal <-chan struct{}) {

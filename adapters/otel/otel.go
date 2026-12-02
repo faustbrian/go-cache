@@ -48,7 +48,7 @@ func New(meter metric.Meter) (*Observer, error) {
 	if err != nil {
 		return nil, fmt.Errorf("create value size histogram: %w", err)
 	}
-	memorySize, err := meter.Int64Gauge(
+	memorySize, err := meter.Int64Gauge( //nolint:nilaway // New returns early when isNilDependency reports a nil meter, so meter is non-nil here.
 		"cache.memory.size",
 		metric.WithUnit("By"),
 		metric.WithDescription("Retained memory backend size after eviction or expiration"),
