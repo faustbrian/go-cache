@@ -309,7 +309,7 @@ func TestInvalidExpiriesAreRejected(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
 			backend := newRecordingBackend()
-			store := newExpiryCache(t, backend, fixedClock{now: start}, testCase.ttl, cache.LoadPolicy{}, nil)
+			store := newExpiryCache(t, backend, fixedClock{now: start}, testCase.ttl, cache.LoadPolicy{}, nil) //nolint:contextcheck // the helper closes the cache in t.Cleanup, after the test context ends.
 			err := store.SetWithExpiry(ctx, "set", "value", testCase.expiry)
 			if !errors.Is(err, testCase.want) {
 				t.Fatalf("SetWithExpiry error = %v, want %v", err, testCase.want)

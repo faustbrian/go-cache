@@ -434,7 +434,7 @@ func (c *Cache[K, V]) admitFlightLocked(
 	flight := &loadFlight[V]{done: make(chan struct{}), waiters: waiters}
 	c.flights[key] = flight
 	c.activeLoads++
-	var values context.Context
+	var values context.Context //nolint:contextcheck // nil means the shared load inherits no caller values; it never carries caller cancellation.
 	if c.load.InheritValues {
 		values = context.WithoutCancel(caller)
 	}
@@ -468,7 +468,7 @@ func (c *Cache[K, V]) runLoad(values context.Context, key string, logical K, loa
 		c.loadMu.Unlock()
 	}()
 
-	current, err := c.Get(c.loadCtx, logical)
+	current, err := c.Get(c.loadCtx, logical) //nolint:contextcheck // Loads run on the cache-owned load context so one caller cannot cancel a shared flight; caller values are inherited separately.
 	switch err {
 	case nil:
 	default:
@@ -517,7 +517,7 @@ func (c *Cache[K, V]) runLoad(values context.Context, key string, logical K, loa
 	}
 	if flight.superseded {
 		flight.mutation.Unlock()
-		current, err := c.Get(c.loadCtx, logical)
+		current, err := c.Get(c.loadCtx, logical) //nolint:contextcheck // Loads run on the cache-owned load context so one caller cannot cancel a shared flight; caller values are inherited separately.
 		flight.result = current
 		flight.err = err
 		return
@@ -541,7 +541,7 @@ func (c *Cache[K, V]) runLoad(values context.Context, key string, logical K, loa
 		}
 		return
 	}
-	if err := c.setLoaded(c.loadCtx, logical, loaded.Value, loaded.Expiry); err != nil {
+	if err := c.setLoaded(c.loadCtx, logical, loaded.Value, loaded.Expiry); err != nil { //nolint:contextcheck // Loads run on the cache-owned load context so one caller cannot cancel a shared flight; caller values are inherited separately.
 		flight.err = err
 		return
 	}
@@ -563,11 +563,11 @@ func (c *Cache[K, V]) callBoundedLoader(values context.Context, logical K, loade
 		defer cancel()
 	}
 	loaderCtx := context.WithValue(base, loadContextKey{}, activeLoadContext{owner: c})
-	loaded, err := callLoader(loaderCtx, logical, loader)
+	loaded, err := callLoader(loaderCtx, logical, loader) //nolint:contextcheck // loaderCtx derives from the cache-owned load context; caller values are only looked up.
 	// Cause records only the first cancellation, so a Shutdown that preceded
 	// the timeout is never reported as one. The original loader error stays
 	// recognizable beside the timeout.
-	if err != nil && errors.Is(context.Cause(loaderCtx), ErrLoadTimeout) {
+	if err != nil && errors.Is(context.Cause(loaderCtx), ErrLoadTimeout) { //nolint:contextcheck // loaderCtx derives from the cache-owned load context; caller values are only looked up.
 		return LoadResult[V]{}, NewError(LoaderError, OperationLoad, errors.Join(ErrLoadTimeout, err))
 	}
 	return loaded, err
