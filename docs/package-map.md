@@ -20,7 +20,7 @@ Internal packages and non-releasable fixtures are intentionally excluded.
 | [`github.com/faustbrian/go-cache/v4/adapters/service`](../adapters/service/service.go) | Use to compose explicit cache readiness and optional transferred shutdown with go-service. |
 | [`github.com/faustbrian/go-cache/v4/adapters/slog`](../adapters/slog/doc.go) | Use for bounded structured cache observations with a caller-owned slog logger. |
 | [`github.com/faustbrian/go-cache/v4/adapters/valkey`](../adapters/valkey/doc.go) | Use to adapt a caller-owned valkey-go client, including lease-guarded publication. |
-| [`github.com/faustbrian/go-cache/v4/cachetest`](../cachetest/doc.go) | Use to verify custom backends against the shared cache conformance contract. |
+| [`github.com/faustbrian/go-cache/v4/cachetest`](../cachetest/doc.go) | Use to verify custom backends against the shared cache conformance contract, or `NewMemory` for a ready in-memory cache in tests. |
 
 Choose the next guide in the [documentation index](README.md)
 or return to the [repository entry](../README.md) for installation and ownership.

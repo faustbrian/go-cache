@@ -1,6 +1,7 @@
 package cache_test
 
 import (
+	"context"
 	"errors"
 	"strings"
 	"testing"
@@ -81,23 +82,27 @@ func TestNewClassifiesInvalidConfigurationAndLoadPolicy(t *testing.T) {
 		MaxValue: 1024,
 	}
 
-	configurationTests := map[string]func(*cache.Config[string, string]){
-		"nil backend":        func(config *cache.Config[string, string]) { config.Backend = nil },
-		"typed nil backend":  func(config *cache.Config[string, string]) { config.Backend = (*nilBackend)(nil) },
-		"nil codec":          func(config *cache.Config[string, string]) { config.Codec = nil },
-		"typed nil codec":    func(config *cache.Config[string, string]) { config.Codec = (*nilCodec)(nil) },
-		"nil clock":          func(config *cache.Config[string, string]) { config.Clock = nil },
-		"typed nil clock":    func(config *cache.Config[string, string]) { config.Clock = (*nilClock)(nil) },
-		"zero value limit":   func(config *cache.Config[string, string]) { config.MaxValue = 0 },
-		"negative batch max": func(config *cache.Config[string, string]) { config.MaxBatch = -1 },
+	configurationTests := map[string]struct {
+		mutate  func(*cache.Config[string, string])
+		message string
+	}{
+		"nil backend":        {func(config *cache.Config[string, string]) { config.Backend = nil }, "Backend must not be nil"},
+		"typed nil backend":  {func(config *cache.Config[string, string]) { config.Backend = (*nilBackend)(nil) }, "Backend must not be nil"},
+		"typed nil codec":    {func(config *cache.Config[string, string]) { config.Codec = (*nilCodec)(nil) }, "Codec must not be a typed nil"},
+		"typed nil clock":    {func(config *cache.Config[string, string]) { config.Clock = (*nilClock)(nil) }, "Clock must not be a typed nil"},
+		"negative value max": {func(config *cache.Config[string, string]) { config.MaxValue = -1 }, "MaxValue must not be negative"},
+		"negative batch max": {func(config *cache.Config[string, string]) { config.MaxBatch = -1 }, "MaxBatch must not be negative"},
 	}
-	for name, mutate := range configurationTests {
+	for name, test := range configurationTests {
 		t.Run(name, func(t *testing.T) {
 			config := valid
-			mutate(&config)
+			test.mutate(&config)
 			_, err := cache.New(config)
 			if !errors.Is(err, cache.ErrInvalidConfig) {
 				t.Fatalf("New returned %v, want ErrInvalidConfig", err)
+			}
+			if want := "invalid cache configuration: " + test.message; err.Error() != want {
+				t.Fatalf("New error = %q, want %q", err, want)
 			}
 		})
 	}
@@ -118,6 +123,61 @@ func TestNewClassifiesInvalidConfigurationAndLoadPolicy(t *testing.T) {
 			}
 		})
 	}
+}
+
+func TestNewDefaultsCodecClockAndValueLimit(t *testing.T) {
+	t.Parallel()
+
+	backend := newRecordingBackend()
+	users, err := cache.New(cache.Config[string, string]{
+		Backend: backend,
+		Keys:    mustStringKeySpace(t),
+		TTL:     cache.TTLPolicy{TTL: time.Minute},
+	})
+	if err != nil {
+		t.Fatalf("New(minimal config) error = %v", err)
+	}
+	defer users.Close()
+
+	before := time.Now()
+	if err := users.Set(context.Background(), "ada", "Ada"); err != nil {
+		t.Fatalf("Set() error = %v", err)
+	}
+	record := backend.records[backendKey(t, "ada")]
+	if string(record.Payload) != "\x01\"Ada\"" {
+		t.Fatalf("payload = %q, want JSON codec version 1", record.Payload)
+	}
+	if record.ExpiresAt.Before(before.Add(time.Minute)) || record.ExpiresAt.After(time.Now().Add(time.Minute)) {
+		t.Fatalf("ExpiresAt = %v, want system clock plus TTL", record.ExpiresAt)
+	}
+	result, err := users.Get(context.Background(), "ada")
+	if err != nil || result.State != cache.Hit || result.Value != "Ada" {
+		t.Fatalf("Get() = %+v, %v", result, err)
+	}
+
+	unbounded, err := cache.New(cache.Config[string, []byte]{
+		Backend: newRecordingBackend(),
+		Keys:    mustStringKeySpace(t),
+		TTL:     cache.TTLPolicy{TTL: time.Minute},
+		Codec:   rawCodec{},
+	})
+	if err != nil {
+		t.Fatalf("New(raw codec) error = %v", err)
+	}
+	defer unbounded.Close()
+	if err := unbounded.Set(context.Background(), "limit", make([]byte, 1<<20)); err != nil {
+		t.Fatalf("Set(1 MiB) error = %v", err)
+	}
+	if err := unbounded.Set(context.Background(), "over", make([]byte, 1<<20+1)); !errors.Is(err, cache.ErrValueTooLarge) {
+		t.Fatalf("Set(1 MiB + 1) error = %v, want ErrValueTooLarge", err)
+	}
+}
+
+type rawCodec struct{}
+
+func (rawCodec) Encode(value []byte) ([]byte, error) { return value, nil }
+func (rawCodec) Decode(encoded []byte) ([]byte, error) {
+	return append([]byte(nil), encoded...), nil
 }
 
 func TestNewRejectsTypedNilOptionalDependencies(t *testing.T) {
