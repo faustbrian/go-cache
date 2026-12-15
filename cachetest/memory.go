@@ -69,11 +69,10 @@ func lossyKeyField(typeOf reflect.Type, seen map[reflect.Type]bool) (string, boo
 		pointer.Implements(jsonMarshaler) || pointer.Implements(textMarshaler) {
 		return "", false
 	}
-	switch typeOf.Kind() {
-	case reflect.Pointer, reflect.Array, reflect.Slice:
+	if kind := typeOf.Kind(); kind == reflect.Pointer || kind == reflect.Array || kind == reflect.Slice {
 		return lossyKeyField(typeOf.Elem(), seen)
-	case reflect.Struct:
-	default:
+	}
+	if typeOf.Kind() != reflect.Struct {
 		return "", false
 	}
 	if seen[typeOf] {

@@ -112,6 +112,10 @@ type timedKey struct {
 func TestNewMemoryRejectsKeysWithFieldsJSONDrops(t *testing.T) {
 	t.Parallel()
 
+	// Two such keys differ only in a field JSON drops.
+	if a, b := (unexportedKey{Tenant: "a", id: 1}), (unexportedKey{Tenant: "a", id: 2}); a == b {
+		t.Fatal("fixture keys must differ")
+	}
 	for name, message := range map[string]string{
 		"unexported": newMemoryFatal[unexportedKey](t),
 		"json dash":  newMemoryFatal[ignoredKey](t),
