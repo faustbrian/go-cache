@@ -148,9 +148,7 @@
         "go.uber.org/mock"
       ],
       "required_services": [],
-      "build_tags": [
-        "integration"
-      ],
+      "build_tags": [],
       "test_tags": [],
       "interoperability_tools": [],
       "specifications": [],

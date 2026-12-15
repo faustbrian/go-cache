@@ -12,9 +12,9 @@ import (
 	"github.com/testcontainers/testcontainers-go"
 	"github.com/testcontainers/testcontainers-go/wait"
 
+	"github.com/faustbrian/go-cache/integration/internal/integrationtest"
 	cache "github.com/faustbrian/go-cache/v4"
 	redisbackend "github.com/faustbrian/go-cache/v4/adapters/redis"
-	"github.com/faustbrian/go-cache/integration/internal/integrationtest"
 )
 
 const redisTestPassword = "integration-only-password"

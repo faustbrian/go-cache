@@ -176,7 +176,7 @@ The bounded Make gates retain manifest-selected Redis/Valkey services and
 integration tags as well as focused loader/shutdown race assertions; they are
 not a Docker-free substitute for direct Go tests. The live-server adapter tests
 live in the non-releasable `integration` module, so the cache module does not
-require testcontainers. Mutation is optional local
+require `testcontainers`. Mutation is optional local
 or scheduled assurance, not a PR prerequisite.
 
 ## License
