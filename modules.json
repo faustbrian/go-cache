@@ -284,9 +284,7 @@
           "executable": false,
           "coverage_required": false,
           "build_required": true,
-          "build_tags": [
-            "integration"
-          ]
+          "build_tags": []
         }
       ],
       "purpose": "This non-releasable module runs the Redis and Valkey cache adapters against live servers, including TLS. It keeps testcontainers and the Docker client out of the cache module graph.",

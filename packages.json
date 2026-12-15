@@ -108,9 +108,7 @@
       "executable": false,
       "coverage_required": false,
       "build_required": true,
-      "build_tags": [
-        "integration"
-      ]
+      "build_tags": []
     },
     {
       "module_directory": ".",

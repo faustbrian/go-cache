@@ -1,5 +1,3 @@
-//go:build integration
-
 // Package integrationtest provides test-only backend integration fixtures.
 package integrationtest
 
