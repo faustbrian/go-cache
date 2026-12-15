@@ -204,7 +204,7 @@
           "github.com/faustbrian/go-cache/v4/adapters/service": "Use to compose explicit cache readiness and optional transferred shutdown with go-service.",
           "github.com/faustbrian/go-cache/v4/adapters/slog": "Use for bounded structured cache observations with a caller-owned slog logger.",
           "github.com/faustbrian/go-cache/v4/adapters/valkey": "Use to adapt a caller-owned valkey-go client, including lease-guarded publication.",
-          "github.com/faustbrian/go-cache/v4/cachetest": "Use to verify custom backends against the shared cache conformance contract."
+          "github.com/faustbrian/go-cache/v4/cachetest": "Use to verify custom backends against the shared cache conformance contract, or `NewMemory` for a ready in-memory cache in tests."
         },
         "lifecycle_status": "active",
         "maturity": "stable",

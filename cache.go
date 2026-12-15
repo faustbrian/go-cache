@@ -103,7 +103,7 @@ type Config[K, V any] struct {
 	// Keys must be built by NewKeySpace; New does not validate a zero key space.
 	Keys KeySpace[K]
 	// Codec is retained and may be called concurrently; callbacks are not panic-isolated.
-	// Nil selects JSONCodec with schema version 1.
+	// Nil selects JSONCodec with schema version 1 and MaxEncodedSize MaxValue.
 	Codec Codec[V]
 	// TTL sets positive-record freshness, hard staleness and optional sliding reads.
 	TTL TTLPolicy
@@ -172,21 +172,22 @@ type activeLoadContext struct{ owner any }
 
 // New validates dependencies, TTL and load bounds and constructs an inert cache.
 // Only Backend, Keys and TTL are required: a nil Codec selects JSONCodec version
-// 1, a nil Clock selects SystemClock and a zero MaxValue selects 1 MiB. Typed-nil
+// 1 bounded by MaxValue, a nil Clock selects SystemClock and a zero MaxValue
+// selects 1 MiB. Typed-nil
 // dependencies are rejected, not defaulted. Invalid dependencies and limits
 // return an error matching ErrInvalidConfig whose message names the field.
 // Keys must already come from NewKeySpace; its zero value is not validated here.
 // No goroutine is started until a flight is admitted. Config collaborators are
 // retained by identity; construction does not clone or open backend resources.
 func New[K, V any](config Config[K, V]) (*Cache[K, V], error) {
-	if config.Codec == nil {
-		config.Codec = JSONCodec[V]{Version: 1}
+	if config.MaxValue == 0 {
+		config.MaxValue = defaultMaxEncodedSize
+	}
+	if config.Codec == nil && config.MaxValue > 0 {
+		config.Codec = JSONCodec[V]{Version: 1, MaxEncodedSize: config.MaxValue}
 	}
 	if config.Clock == nil {
 		config.Clock = SystemClock{}
-	}
-	if config.MaxValue == 0 {
-		config.MaxValue = defaultMaxEncodedSize
 	}
 	if err := config.validateDependencies(); err != nil {
 		return nil, err
@@ -333,8 +334,10 @@ func (c *Cache[K, V]) Get(ctx context.Context, logical K) (result Result[V], err
 // its value as found. It is GetOrLoad for loaders that always find a value; use
 // GetOrLoad to cache absence, set a per-entry expiry or inspect Result.State.
 // A load error is returned with the zero value, except that StaleIfError
-// returns the stale value together with the error, as GetOrLoad does. A cached
-// absence written by SetNegative or GetOrLoad returns the zero value and nil.
+// returns the stale value together with the error, and StaleWhileRevalidate
+// returns the stale value together with a refresh admission error such as
+// ErrFlightLimit, as GetOrLoad does. A cached absence written by
+// SetNegativeIfOwned or by GetOrLoad returns the zero value and nil.
 func (c *Cache[K, V]) Remember(ctx context.Context, key K, load func(context.Context, K) (V, error)) (V, error) {
 	if load == nil {
 		var zero V

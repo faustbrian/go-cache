@@ -103,6 +103,26 @@ func TestRememberReturnsStaleValueWithErrorUnderStaleIfError(t *testing.T) {
 	}
 }
 
+func TestRememberReturnsZeroForCachedAbsence(t *testing.T) {
+	t.Parallel()
+
+	remembered, _ := newRememberCache(t, cache.LoadPolicy{NegativeTTL: time.Minute})
+	result, err := remembered.GetOrLoad(context.Background(), "absent", func(context.Context, string) (cache.LoadResult[string], error) {
+		return cache.LoadResult[string]{Found: false}, nil
+	})
+	if err != nil || !result.Negative {
+		t.Fatalf("GetOrLoad(absent) = %+v, %v; want a cached negative", result, err)
+	}
+	called := false
+	value, err := remembered.Remember(context.Background(), "absent", func(context.Context, string) (string, error) {
+		called = true
+		return "loaded", nil
+	})
+	if err != nil || value != "" || called {
+		t.Fatalf("Remember(cached absence) = %q, %v, loader called %t; want zero, nil and no load", value, err, called)
+	}
+}
+
 func TestRememberRejectsNilLoader(t *testing.T) {
 	t.Parallel()
 

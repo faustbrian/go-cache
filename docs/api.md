@@ -67,7 +67,10 @@ renew, or release leases.
 
 `Remember(ctx, key, load)` wraps `GetOrLoad` for a loader returning a plain
 value: each loaded value is cached as found and a load error is returned with
-the zero value (or the stale value under `StaleIfError`). Use `GetOrLoad`
+the zero value. Under `StaleIfError` a load error comes back with the stale
+value, and under `StaleWhileRevalidate` a refresh admission error such as
+`ErrFlightLimit` comes back with the stale value. A cached absence returns the
+zero value and nil. Use `GetOrLoad`
 directly to cache absence, set a per-entry expiry or inspect `Result.State`.
 
 `GetOrLoad` first performs `Get`, then joins or creates one in-process flight

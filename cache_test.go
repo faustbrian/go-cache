@@ -173,6 +173,33 @@ func TestNewDefaultsCodecClockAndValueLimit(t *testing.T) {
 	}
 }
 
+func TestNewDefaultCodecFollowsMaxValue(t *testing.T) {
+	t.Parallel()
+
+	large, err := cache.New(cache.Config[string, string]{
+		Backend:  newRecordingBackend(),
+		Keys:     mustStringKeySpace(t),
+		TTL:      cache.TTLPolicy{TTL: time.Minute},
+		MaxValue: 2 << 20,
+	})
+	if err != nil {
+		t.Fatalf("New(MaxValue 2 MiB) error = %v", err)
+	}
+	defer func() { _ = large.Close() }()
+
+	value := strings.Repeat("x", 3<<19)
+	if err := large.Set(context.Background(), "large", value); err != nil {
+		t.Fatalf("Set(1.5 MiB) error = %v", err)
+	}
+	result, err := large.Get(context.Background(), "large")
+	if err != nil || result.State != cache.Hit || result.Value != value {
+		t.Fatalf("Get(1.5 MiB) state = %v, length = %d, err = %v", result.State, len(result.Value), err)
+	}
+	if err := large.Set(context.Background(), "too-large", strings.Repeat("x", 2<<20)); !errors.Is(err, cache.ErrValueTooLarge) {
+		t.Fatalf("Set(over 2 MiB) error = %v, want ErrValueTooLarge", err)
+	}
+}
+
 type rawCodec struct{}
 
 func (rawCodec) Encode(value []byte) ([]byte, error) { return value, nil }
