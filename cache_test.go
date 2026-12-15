@@ -137,7 +137,7 @@ func TestNewDefaultsCodecClockAndValueLimit(t *testing.T) {
 	if err != nil {
 		t.Fatalf("New(minimal config) error = %v", err)
 	}
-	defer users.Close()
+	defer func() { _ = users.Close() }()
 
 	before := time.Now()
 	if err := users.Set(context.Background(), "ada", "Ada"); err != nil {
@@ -164,7 +164,7 @@ func TestNewDefaultsCodecClockAndValueLimit(t *testing.T) {
 	if err != nil {
 		t.Fatalf("New(raw codec) error = %v", err)
 	}
-	defer unbounded.Close()
+	defer func() { _ = unbounded.Close() }()
 	if err := unbounded.Set(context.Background(), "limit", make([]byte, 1<<20)); err != nil {
 		t.Fatalf("Set(1 MiB) error = %v", err)
 	}
