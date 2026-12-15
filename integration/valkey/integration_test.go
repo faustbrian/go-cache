@@ -59,7 +59,7 @@ func TestBackendConformance(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	runAdapterEdgeCases(t, ctx, container, client, backend)
+	runAdapterEdgeCases(ctx, t, container, client, backend)
 	cachetest.RunBackendConformance(t, cachetest.BackendHarness{
 		Backend: backend,
 		MakeUnavailable: func(t *testing.T) {
@@ -72,8 +72,8 @@ func TestBackendConformance(t *testing.T) {
 }
 
 func runAdapterEdgeCases(
-	t *testing.T,
 	ctx context.Context,
+	t *testing.T,
 	container testcontainers.Container,
 	client valkeyclient.Client,
 	backend *valkeybackend.Backend,
@@ -260,7 +260,11 @@ func runAdapterEdgeCases(
 		if err != nil {
 			t.Fatal(err)
 		}
-		defer docker.Close()
+		defer func() {
+			if err := docker.Close(); err != nil {
+				t.Error(err)
+			}
+		}()
 		if _, err := docker.ContainerPause(ctx, container.GetContainerID(), dockerclient.ContainerPauseOptions{}); err != nil {
 			t.Fatal(err)
 		}
