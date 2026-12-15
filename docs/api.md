@@ -7,15 +7,17 @@ defines the behavioral contract that those signatures carry.
 
 ## Construction
 
-`New(Config[K, V])` requires a backend, codec, clock, positive value limit and
-valid positive TTL. Supply Keys from NewKeySpace: New does not validate a
+`New(Config[K, V])` requires a backend and a valid positive TTL. An unset
+codec selects `JSONCodec` version 1, an unset clock selects `SystemClock` and a
+zero value limit selects 1 MiB; a negative value limit is rejected. Supply Keys from NewKeySpace: New does not validate a
 zero-value key space, which has no usable encoder. Zero loader and batch limits
 select bounded defaults. Negative limits, contradictory stale policies, and jitter at or above
 the positive TTL are rejected.
 
 Construction errors match `ErrInvalidConfig`, `ErrInvalidTTL`, or
-`ErrInvalidPolicy`. Required interface dependencies and configured optional
-interfaces reject both nil and typed-nil values.
+`ErrInvalidPolicy`. A nil backend and any typed-nil dependency are rejected;
+nil codec, clock, jitter and observer select their defaults or are disabled.
+`ErrInvalidConfig` messages from `New` name the failing field.
 
 ## Results
 
@@ -62,6 +64,14 @@ implementation is the Valkey adapter; the cache package does not acquire,
 renew, or release leases.
 
 ## Cache-aside loading
+
+`Remember(ctx, key, load)` wraps `GetOrLoad` for a loader returning a plain
+value: each loaded value is cached as found and a load error is returned with
+the zero value. Under `StaleIfError` a load error comes back with the stale
+value, and under `StaleWhileRevalidate` a refresh admission error such as
+`ErrFlightLimit` comes back with the stale value. A cached absence returns the
+zero value and nil. Use `GetOrLoad`
+directly to cache absence, set a per-entry expiry or inspect `Result.State`.
 
 `GetOrLoad` first performs `Get`, then joins or creates one in-process flight
 per backend key. Flights receive a cache-owned Background-derived context,

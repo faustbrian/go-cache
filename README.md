@@ -72,34 +72,33 @@ func main() {
 		panic(err)
 	}
 	users, err := cache.New(cache.Config[string, User]{
-		Backend:  backend,
-		Keys:     keys,
-		Codec:    cache.JSONCodec[User]{Version: 1},
-		TTL:      cache.TTLPolicy{TTL: 5 * time.Minute},
-		Clock:    cache.SystemClock{},
-		MaxValue: 1 << 20,
-		Load: cache.LoadPolicy{
-			MaxConcurrent:    64,
-			MaxWaitersPerKey: 256,
-			NegativeTTL:      30 * time.Second,
-		},
+		Backend: backend,
+		Keys:    keys,
+		TTL:     cache.TTLPolicy{TTL: 5 * time.Minute},
 	})
 	if err != nil {
 		panic(err)
 	}
 	defer users.Close()
 
-	result, err := users.GetOrLoad(ctx, "user-42",
-		func(ctx context.Context, id string) (cache.LoadResult[User], error) {
+	user, err := users.Remember(ctx, "user-42",
+		func(ctx context.Context, id string) (User, error) {
 			// Replace this with a context-aware source lookup.
-			return cache.LoadResult[User]{Value: User{ID: id, Name: "Ada"}, Found: true}, nil
+			return User{ID: id, Name: "Ada"}, nil
 		})
 	if err != nil {
 		panic(err)
 	}
-	fmt.Println(result.State, result.Value.Name)
+	fmt.Println(user.Name)
 }
 ```
+
+`Backend`, `Keys` and `TTL` are the only required fields. An unset `Codec`
+uses `JSONCodec` version 1, an unset `Clock` uses the system clock and an unset
+`MaxValue` allows 1 MiB encoded values. Set `Load` to tune flight and negative
+caching limits. `Remember` caches every loaded value as found; use `GetOrLoad`
+to cache absence, set a per-entry expiry or read `Result.State`. Tests can use
+`cachetest.NewMemory[K, V](t)` for a ready in-memory cache.
 
 ## Adopting v4
 

@@ -5,7 +5,22 @@ Versioning and keeps an Unreleased section at the top.
 
 ## [Unreleased]
 
+### Added
+
+- `Cache.Remember(ctx, key, load)`, a shorthand over `GetOrLoad` for loaders
+  that return a plain value; every loaded value is cached as found.
+- `cachetest.NewMemory[K, V](t)`, which returns a ready in-memory cache that
+  closes on test cleanup.
+
 ### Changed
+
+- `New` now needs only `Backend`, `Keys` and `TTL`. An unset `Codec` selects
+  `JSONCodec` version 1, an unset `Clock` selects `SystemClock` and a zero
+  `MaxValue` selects 1 MiB. Configurations accepted before behave the same;
+  typed-nil dependencies and a negative `MaxValue` are still rejected.
+- Configuration errors from `New` name the failing field, for example
+  `invalid cache configuration: Backend must not be nil`. They still match
+  `ErrInvalidConfig`.
 
 - Check the looked-up element directly in the memory backend and document
   the cache-owned load context for the Golib lint floor. Behavior is
