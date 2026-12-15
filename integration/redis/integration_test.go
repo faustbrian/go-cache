@@ -1,6 +1,6 @@
 //go:build integration
 
-package cachevalkey_test
+package cacheredis_test
 
 import (
 	"context"
@@ -12,19 +12,19 @@ import (
 	"time"
 
 	dockerclient "github.com/moby/moby/client"
+	redisclient "github.com/redis/go-redis/v9"
 	"github.com/testcontainers/testcontainers-go"
 	"github.com/testcontainers/testcontainers-go/wait"
-	valkeyclient "github.com/valkey-io/valkey-go"
 
 	cache "github.com/faustbrian/go-cache/v4"
-	valkeybackend "github.com/faustbrian/go-cache/v4/adapters/valkey"
+	redisbackend "github.com/faustbrian/go-cache/v4/adapters/redis"
 	"github.com/faustbrian/go-cache/v4/cachetest"
 )
 
 func TestBackendConformance(t *testing.T) {
-	image := os.Getenv("CACHE_VALKEY_IMAGE")
+	image := os.Getenv("CACHE_REDIS_IMAGE")
 	if image == "" {
-		image = "valkey/valkey:9.0"
+		image = "redis:8.0"
 	}
 	ctx := context.Background()
 	container, err := testcontainers.GenericContainer(ctx, testcontainers.GenericContainerRequest{
@@ -46,12 +46,14 @@ func TestBackendConformance(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	client, err := valkeyclient.NewClient(valkeyclient.ClientOption{InitAddress: []string{endpoint}})
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(client.Close)
-	backend, err := valkeybackend.New(valkeybackend.Config{
+	client := redisclient.NewClient(&redisclient.Options{
+		Addr:                  endpoint,
+		MaxRetries:            -1,
+		DialTimeout:           100 * time.Millisecond,
+		ContextTimeoutEnabled: true,
+	})
+	t.Cleanup(func() { _ = client.Close() })
+	backend, err := redisbackend.New(redisbackend.Config{
 		Client:        client,
 		Clock:         cache.SystemClock{},
 		MaxRecordSize: 128,
@@ -59,7 +61,7 @@ func TestBackendConformance(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	runAdapterEdgeCases(t, ctx, container, client, backend)
+	runAdapterEdgeCases(ctx, t, container, client, backend)
 	cachetest.RunBackendConformance(t, cachetest.BackendHarness{
 		Backend: backend,
 		MakeUnavailable: func(t *testing.T) {
@@ -72,16 +74,15 @@ func TestBackendConformance(t *testing.T) {
 }
 
 func runAdapterEdgeCases(
-	t *testing.T,
 	ctx context.Context,
+	t *testing.T,
 	container testcontainers.Container,
-	client valkeyclient.Client,
-	backend *valkeybackend.Backend,
+	client *redisclient.Client,
+	backend *redisbackend.Backend,
 ) {
 	t.Helper()
 	t.Run("bounded read rejects oversized server value", func(t *testing.T) {
-		command := client.B().Set().Key("edge:oversized").Value(strings.Repeat("x", 129)).Build()
-		if err := client.Do(ctx, command).Error(); err != nil {
+		if err := client.Set(ctx, "edge:oversized", strings.Repeat("x", 129), 0).Err(); err != nil {
 			t.Fatal(err)
 		}
 		if _, _, err := backend.Get(ctx, "edge:oversized"); !errors.Is(err, cache.ErrValueTooLarge) {
@@ -89,8 +90,7 @@ func runAdapterEdgeCases(
 		}
 	})
 	t.Run("malformed and mismatched records remain explicit", func(t *testing.T) {
-		command := client.B().Set().Key("edge:malformed").Value("x").Build()
-		if err := client.Do(ctx, command).Error(); err != nil {
+		if err := client.Set(ctx, "edge:malformed", "x", 0).Err(); err != nil {
 			t.Fatal(err)
 		}
 		if _, _, err := backend.Get(ctx, "edge:malformed"); !errors.Is(err, cache.ErrDecode) {
@@ -98,8 +98,7 @@ func runAdapterEdgeCases(
 		}
 		mismatch := make([]byte, 21)
 		copy(mismatch, "BAD1")
-		command = client.B().Set().Key("edge:mismatch").Value(valkeyclient.BinaryString(mismatch)).Build()
-		if err := client.Do(ctx, command).Error(); err != nil {
+		if err := client.Set(ctx, "edge:mismatch", mismatch, 0).Err(); err != nil {
 			t.Fatal(err)
 		}
 		if _, _, err := backend.Get(ctx, "edge:mismatch"); !errors.Is(err, cache.ErrSchemaMismatch) {
@@ -128,8 +127,7 @@ func runAdapterEdgeCases(
 		if written, err := backend.Set(ctx, "edge:never", record, cache.Unconditional); err != nil || !written {
 			t.Fatalf("set never record: written=%t err=%v", written, err)
 		}
-		ttlMillis, err := client.Do(ctx, client.B().Pttl().Key("edge:never").Build()).ToInt64()
-		ttl := time.Duration(ttlMillis) * time.Millisecond
+		ttl, err := client.PTTL(ctx, "edge:never").Result()
 		if err != nil || ttl < 200*365*24*time.Hour {
 			t.Fatalf("server TTL=%v err=%v, want about two centuries", ttl, err)
 		}
@@ -148,15 +146,14 @@ func runAdapterEdgeCases(
 		if written, err := backend.Set(ctx, "edge:expiry", record, cache.Unconditional); err != nil || !written {
 			t.Fatalf("set expiring record: written=%t err=%v", written, err)
 		}
-		ttlMillis, err := client.Do(ctx, client.B().Pttl().Key("edge:expiry").Build()).ToInt64()
-		ttl := time.Duration(ttlMillis) * time.Millisecond
+		ttl, err := client.PTTL(ctx, "edge:expiry").Result()
 		if err != nil || ttl <= 0 || ttl > 100*time.Millisecond {
 			t.Fatalf("server TTL=%v err=%v", ttl, err)
 		}
 	})
 	t.Run("server expiration follows injected clock duration", func(t *testing.T) {
 		now := time.Date(2000, 1, 1, 0, 0, 0, 0, time.UTC)
-		skewed, err := valkeybackend.New(valkeybackend.Config{
+		skewed, err := redisbackend.New(redisbackend.Config{
 			Client: client, Clock: fixedClock{now: now}, MaxRecordSize: 128,
 		})
 		if err != nil {
@@ -168,15 +165,14 @@ func runAdapterEdgeCases(
 		if written, err := skewed.Set(ctx, "edge:skewed-clock", record, cache.Unconditional); err != nil || !written {
 			t.Fatalf("set with skewed clock: written=%t err=%v", written, err)
 		}
-		ttlMillis, err := client.Do(ctx, client.B().Pttl().Key("edge:skewed-clock").Build()).ToInt64()
-		ttl := time.Duration(ttlMillis) * time.Millisecond
+		ttl, err := client.PTTL(ctx, "edge:skewed-clock").Result()
 		if err != nil || ttl < 119*time.Second || ttl > 2*time.Minute {
 			t.Fatalf("server TTL=%v err=%v, want injected two-minute duration", ttl, err)
 		}
 	})
 	t.Run("submillisecond expiry uses minimum server TTL", func(t *testing.T) {
 		now := time.Date(2000, 1, 1, 0, 0, 0, 0, time.UTC)
-		precise, err := valkeybackend.New(valkeybackend.Config{
+		precise, err := redisbackend.New(redisbackend.Config{
 			Client: client, Clock: fixedClock{now: now}, MaxRecordSize: 128,
 		})
 		if err != nil {
@@ -194,73 +190,16 @@ func runAdapterEdgeCases(
 			t.Fatalf("zero-TTL Set: written=%t err=%v", written, err)
 		}
 	})
-	t.Run("protected publish rejects stale and missing ownership", func(t *testing.T) {
-		leaseKey := "lease:{catalog}:lease"
-		cacheKey := "cache:catalog"
-		now := time.Now()
-		record := cache.Record{
-			Payload: []byte("successor"), ExpiresAt: now.Add(time.Minute), StaleAt: now.Add(2 * time.Minute),
-		}
-		canceled, cancel := context.WithCancel(ctx)
-		cancel()
-		if err := backend.SetIfOwned(
-			canceled,
-			cacheKey,
-			record,
-			testOwnershipGuard{key: leaseKey, owner: "successor", token: "2"},
-		); !errors.Is(err, context.Canceled) {
-			t.Fatalf("SetIfOwned(canceled) error = %v", err)
-		}
-		if err := backend.SetIfOwned(ctx, cacheKey, record, nil); !errors.Is(err, cache.ErrInvalidPolicy) {
-			t.Fatalf("SetIfOwned(invalid guard) error = %v", err)
-		}
-		if err := backend.SetIfOwned(
-			ctx,
-			cacheKey,
-			cache.Record{},
-			testOwnershipGuard{key: leaseKey, owner: "successor", token: "2"},
-		); !errors.Is(err, cache.ErrInvalidRecord) {
-			t.Fatalf("SetIfOwned(invalid record) error = %v", err)
-		}
-		setLease := func(owner, token string) {
-			t.Helper()
-			command := client.B().Hset().Key(leaseKey).
-				FieldValue().FieldValue("owner", owner).
-				FieldValue("token", token).
-				Build()
-			if err := client.Do(ctx, command).Error(); err != nil {
-				t.Fatal(err)
-			}
-		}
-		setLease("successor", "2")
-		stale := testOwnershipGuard{key: leaseKey, owner: "predecessor", token: "1"}
-		if err := backend.SetIfOwned(ctx, cacheKey, record, stale); !errors.Is(err, cache.ErrOwnershipLost) {
-			t.Fatalf("SetIfOwned(stale) error = %v", err)
-		}
-		if exists, err := client.Do(ctx, client.B().Exists().Key(cacheKey).Build()).ToInt64(); err != nil || exists != 0 {
-			t.Fatalf("stale publish cache existence = %d, %v", exists, err)
-		}
-
-		current := testOwnershipGuard{key: leaseKey, owner: "successor", token: "2"}
-		if err := backend.SetIfOwned(ctx, cacheKey, record, current); err != nil {
-			t.Fatalf("SetIfOwned(current) error = %v", err)
-		}
-		if err := client.Do(ctx, client.B().Del().Key(cacheKey).Key(leaseKey).Build()).Error(); err != nil {
-			t.Fatal(err)
-		}
-		if err := backend.SetIfOwned(ctx, cacheKey, record, current); !errors.Is(err, cache.ErrOwnershipLost) {
-			t.Fatalf("SetIfOwned(missing) error = %v", err)
-		}
-		if exists, err := client.Do(ctx, client.B().Exists().Key(cacheKey).Build()).ToInt64(); err != nil || exists != 0 {
-			t.Fatalf("missing-owner publish cache existence = %d, %v", exists, err)
-		}
-	})
 	t.Run("client recovers after network interruption", func(t *testing.T) {
 		docker, err := testcontainers.NewDockerClientWithOpts(ctx)
 		if err != nil {
 			t.Fatal(err)
 		}
-		defer docker.Close()
+		defer func() {
+			if err := docker.Close(); err != nil {
+				t.Error(err)
+			}
+		}()
 		if _, err := docker.ContainerPause(ctx, container.GetContainerID(), dockerclient.ContainerPauseOptions{}); err != nil {
 			t.Fatal(err)
 		}
@@ -276,27 +215,11 @@ func runAdapterEdgeCases(
 		if outageErr == nil {
 			t.Fatal("paused server returned no error")
 		}
-		callCtx, cancel = context.WithTimeout(ctx, 100*time.Millisecond)
-		now := time.Now()
-		outageErr = backend.SetIfOwned(
-			callCtx,
-			"edge:interruption-protected",
-			cache.Record{
-				Payload:   []byte("value"),
-				ExpiresAt: now.Add(time.Minute),
-				StaleAt:   now.Add(2 * time.Minute),
-			},
-			testOwnershipGuard{key: "lease:interruption", owner: "worker", token: "1"},
-		)
-		cancel()
-		if outageErr == nil {
-			t.Fatal("paused server accepted protected write")
-		}
 		if _, err := docker.ContainerUnpause(ctx, container.GetContainerID(), dockerclient.ContainerUnpauseOptions{}); err != nil {
 			t.Fatal(err)
 		}
 		paused = false
-		now = time.Now()
+		now := time.Now()
 		record := cache.Record{
 			Payload: []byte("recovered"), ExpiresAt: now.Add(time.Minute), StaleAt: now.Add(2 * time.Minute),
 		}
@@ -313,15 +236,3 @@ func runAdapterEdgeCases(
 type fixedClock struct{ now time.Time }
 
 func (c fixedClock) Now() time.Time { return c.now }
-
-type testOwnershipGuard struct {
-	key   string
-	owner string
-	token string
-}
-
-func (guard testOwnershipGuard) StorageKey() string { return guard.key }
-
-func (guard testOwnershipGuard) Owner() string { return guard.owner }
-
-func (guard testOwnershipGuard) Token() string { return guard.token }

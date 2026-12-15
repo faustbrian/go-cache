@@ -11,9 +11,9 @@ import (
 	"github.com/testcontainers/testcontainers-go/wait"
 	valkeyclient "github.com/valkey-io/valkey-go"
 
+	"github.com/faustbrian/go-cache/integration/internal/integrationtest"
 	cache "github.com/faustbrian/go-cache/v4"
 	valkeybackend "github.com/faustbrian/go-cache/v4/adapters/valkey"
-	"github.com/faustbrian/go-cache/v4/internal/integrationtest"
 )
 
 const valkeyTestPassword = "integration-only-password"

@@ -67,11 +67,20 @@ The focused race operation runs two steps once each, with two-minute and
 one-minute timeouts, not a broad stress campaign. CI consumes the checksum-pinned public Tools binary without
 an ordinary verifier source build.
 
-The root manifest still declares Redis and Valkey services and `integration`
-build/test tags. Make/verifier gates therefore remain service-backed and require
-the corresponding Docker prerequisites; changing their assurance route does not
-remove that integration contract. Untagged direct Go tests and a focused root
-race selector are distinct from those manifest routes. See
+The live Redis and Valkey adapter tests live in the non-releasable
+`integration` module, whose manifest entry declares the Redis and Valkey
+services and the `integration` test tag. Make/verifier gates therefore remain
+service-backed and require the corresponding Docker prerequisites. Those gates
+run with `GOWORK=off`, so they test that module against the published cache
+release; the separate `Integration against this change` CI job runs it in
+workspace mode against the pull request's code:
+
+```bash
+GOWORK="$PWD/go.work" go test -tags integration -count=1 ./integration/...
+```
+
+Untagged direct Go tests and a focused root race selector are distinct from
+those manifest routes. See
 [backend integration guidance](docs/backends.md#supported-integration-matrix)
 for the supported service versions and backend assertions.
 

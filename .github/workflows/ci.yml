@@ -103,6 +103,35 @@ jobs:
           fi
           test ! -e "${CACHE_FUZZ_DIAGNOSTIC_ROOT}"
 
+  integration-workspace:
+    name: Integration against this change
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    env:
+      GOENV: 'off'
+      GOTOOLCHAIN: local
+      GOPROXY: https://proxy.golang.org
+      GOSUMDB: sum.golang.org
+      GOPRIVATE: ''
+      GONOPROXY: ''
+      GONOSUMDB: ''
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version: '1.27.5'
+          cache: false
+      # The shared workflow runs every module with GOWORK=off, so the
+      # integration module there tests the published cache release. This job
+      # runs it through go.work against the code in this change, with the
+      # Redis and Valkey servers that its tests start through Docker.
+      - name: Run the integration module in workspace mode
+        run: GOWORK="$PWD/go.work" go test -tags integration -count=1 -timeout=15m ./integration/...
+
   ci:
     uses: faustbrian/go-library-tools/.github/workflows/library-ci.yml@aca023726e5286a485da8dbe64e6091049f71333 # v2.7.0
     with:
@@ -115,11 +144,12 @@ jobs:
   required:
     name: Required
     if: always()
-    needs: ci
+    needs: [ci, integration-workspace]
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
-      - name: Require shared workflow
+      - name: Require shared workflow and workspace integration
         env:
           CI_RESULT: ${{ needs.ci.result }}
-        run: test "${CI_RESULT}" = success
+          INTEGRATION_RESULT: ${{ needs.integration-workspace.result }}
+        run: test "${CI_RESULT}" = success && test "${INTEGRATION_RESULT}" = success
