@@ -99,10 +99,10 @@
       "build_tags": []
     },
     {
-      "module_directory": ".",
+      "module_directory": "integration",
       "directory": "internal/integrationtest",
       "name": "integrationtest",
-      "import_path": "github.com/faustbrian/go-cache/v4/internal/integrationtest",
+      "import_path": "github.com/faustbrian/go-cache/integration/internal/integrationtest",
       "kind": "test support",
       "production": false,
       "executable": false,

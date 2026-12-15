@@ -5,6 +5,13 @@ Versioning and keeps an Unreleased section at the top.
 
 ## [Unreleased]
 
+### Changed
+
+- Move the live Redis and Valkey adapter integration tests into the
+  non-releasable `integration` module. The cache module no longer requires
+  testcontainers or the Docker client, so consumers no longer get them in
+  their module graph. No import path or API changes.
+
 ## [4.3.0] - 2026-12-15
 
 ### Added

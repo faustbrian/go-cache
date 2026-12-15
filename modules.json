@@ -106,20 +106,6 @@
         },
         {
           "module_directory": ".",
-          "directory": "internal/integrationtest",
-          "name": "integrationtest",
-          "import_path": "github.com/faustbrian/go-cache/v4/internal/integrationtest",
-          "kind": "test support",
-          "production": false,
-          "executable": false,
-          "coverage_required": false,
-          "build_required": true,
-          "build_tags": [
-            "integration"
-          ]
-        },
-        {
-          "module_directory": ".",
           "directory": "internal/wire",
           "name": "wire",
           "import_path": "github.com/faustbrian/go-cache/v4/internal/wire",
@@ -152,9 +138,7 @@
         "github.com/faustbrian/go-service/integration/adoption"
       ],
       "external_runtime_dependencies": [
-        "github.com/moby/moby/client",
         "github.com/redis/go-redis/v9",
-        "github.com/testcontainers/testcontainers-go",
         "github.com/valkey-io/valkey-go",
         "github.com/valkey-io/valkey-go/mock",
         "go.opentelemetry.io/otel",
@@ -163,16 +147,11 @@
         "go.uber.org/goleak",
         "go.uber.org/mock"
       ],
-      "required_services": [
-        "redis",
-        "valkey"
-      ],
+      "required_services": [],
       "build_tags": [
         "integration"
       ],
-      "test_tags": [
-        "integration"
-      ],
+      "test_tags": [],
       "interoperability_tools": [],
       "specifications": [],
       "conformance_corpora": [],
@@ -288,6 +267,75 @@
         "lint": true,
         "mutation": true,
         "race": true,
+        "security": true,
+        "tests": true
+      }
+    },
+    {
+      "directory": "integration",
+      "module_path": "github.com/faustbrian/go-cache/integration",
+      "go_version": "1.27.0",
+      "packages": [
+        {
+          "module_directory": "integration",
+          "directory": "internal/integrationtest",
+          "name": "integrationtest",
+          "import_path": "github.com/faustbrian/go-cache/integration/internal/integrationtest",
+          "kind": "test support",
+          "production": false,
+          "executable": false,
+          "coverage_required": false,
+          "build_required": true,
+          "build_tags": [
+            "integration"
+          ]
+        }
+      ],
+      "purpose": "This non-releasable module runs the Redis and Valkey cache adapters against live servers, including TLS. It keeps testcontainers and the Docker client out of the cache module graph.",
+      "lifecycle": "internal",
+      "kind": "interoperability harness",
+      "releasable": false,
+      "family": "persistence-and-durability",
+      "family_label": "Persistence And Durability",
+      "family_description": "Durable state, delivery, coordination, recovery, and operational lifecycle.",
+      "family_order": 4,
+      "version": "unreleased",
+      "tag_prefix": "integration/v",
+      "owned_dependencies": [
+        "github.com/faustbrian/go-cache/v4"
+      ],
+      "reverse_owned_dependencies": [],
+      "external_runtime_dependencies": [
+        "github.com/moby/moby/client",
+        "github.com/redis/go-redis/v9",
+        "github.com/testcontainers/testcontainers-go",
+        "github.com/valkey-io/valkey-go"
+      ],
+      "required_services": [
+        "redis",
+        "valkey"
+      ],
+      "build_tags": [],
+      "test_tags": [
+        "integration"
+      ],
+      "interoperability_tools": [],
+      "specifications": [],
+      "conformance_corpora": [],
+      "provenance": [],
+      "goal_files": [],
+      "goal_status": "not-applicable",
+      "goal_evidence": [],
+      "gates": {
+        "api_compatibility": false,
+        "benchmarks": false,
+        "conformance": false,
+        "coverage": false,
+        "documentation": true,
+        "fuzz": false,
+        "lint": true,
+        "mutation": false,
+        "race": false,
         "security": true,
         "tests": true
       }
