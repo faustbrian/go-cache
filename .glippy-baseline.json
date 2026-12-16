@@ -128,20 +128,6 @@
       "count": 1
     },
     {
-      "rule_id": "context/no-background",
-      "path": "cachetest/conformance.go",
-      "message_key": "nobackground",
-      "source_fingerprint": "190d48bbcf3cb06698ae8eac9c3f972a4a680681b650e63848eb6168e05906f1",
-      "count": 3
-    },
-    {
-      "rule_id": "context/no-background",
-      "path": "cachetest/conformance.go",
-      "message_key": "nobackground",
-      "source_fingerprint": "1c4843b6edd951e7106d680110f6fb123e6f854f1cfa7d6fe198a58bdeafeb6c",
-      "count": 7
-    },
-    {
       "rule_id": "nil-flow",
       "path": "example_test.go",
       "message_key": "nil-dereference",
