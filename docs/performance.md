@@ -9,7 +9,7 @@ Included benchmarks report allocations for fresh hits, misses, stale reads,
 contended `GetOrLoad`, and OTel observation:
 
 ```sh
-make benchmark
+go test -run '^$' -bench . -benchmem . ./adapters/otel
 ```
 
 The 2026-07-15 Apple M4 Max baseline with Go 1.25 was:

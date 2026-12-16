@@ -55,7 +55,7 @@ in [the backend guide](backends.md).
 
 ## Coverage below 100%
 
-Run `make coverage` to identify the package, then use a profile directly:
+Run `go test -cover ./...` to identify the package, then use a profile directly:
 
 ```sh
 go test -coverprofile=coverage.out .
