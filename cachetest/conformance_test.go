@@ -10,7 +10,7 @@ import (
 func TestUnavailableCheckRejectsFlattenedErrors(t *testing.T) {
 	t.Parallel()
 
-	if err := checkUnavailable(flatteningBackend{}); err == nil {
+	if err := checkUnavailable(t.Context(), flatteningBackend{}); err == nil {
 		t.Fatal("outage flattened into misses passed conformance")
 	}
 }

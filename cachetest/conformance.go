@@ -34,14 +34,14 @@ func RunBackendConformance(t *testing.T, harness BackendHarness) {
 	backend := harness.Backend
 
 	t.Run("miss is not an error", func(t *testing.T) {
-		record, found, err := backend.Get(context.Background(), "conformance:missing")
+		record, found, err := backend.Get(t.Context(), "conformance:missing")
 		if err != nil || found || len(record.Payload) != 0 {
 			t.Fatalf("unexpected miss: record=%#v found=%t err=%v", record, found, err)
 		}
 	})
 
 	t.Run("round trip is binary safe and copy isolated", func(t *testing.T) {
-		ctx := context.Background()
+		ctx := t.Context()
 		key := "conformance:roundtrip"
 		want := liveRecord([]byte{0, 1, 2, 255})
 		written, err := backend.Set(ctx, key, want, cache.Unconditional)
@@ -75,7 +75,7 @@ func RunBackendConformance(t *testing.T, harness BackendHarness) {
 
 	t.Run("unknown condition is rejected", func(t *testing.T) {
 		written, err := backend.Set(
-			context.Background(),
+			t.Context(),
 			"conformance:invalid-condition",
 			liveRecord([]byte("value")),
 			cache.Condition(255),
@@ -87,7 +87,7 @@ func RunBackendConformance(t *testing.T, harness BackendHarness) {
 
 	t.Run("invalid record is rejected", func(t *testing.T) {
 		written, err := backend.Set(
-			context.Background(),
+			t.Context(),
 			"conformance:invalid-record",
 			cache.Record{},
 			cache.Unconditional,
@@ -98,7 +98,7 @@ func RunBackendConformance(t *testing.T, harness BackendHarness) {
 	})
 
 	t.Run("conditions are atomic and explicit", func(t *testing.T) {
-		ctx := context.Background()
+		ctx := t.Context()
 		key := "conformance:conditions"
 		first := liveRecord([]byte("first"))
 		second := liveRecord([]byte("second"))
@@ -125,7 +125,7 @@ func RunBackendConformance(t *testing.T, harness BackendHarness) {
 	})
 
 	t.Run("delete reports presence", func(t *testing.T) {
-		ctx := context.Background()
+		ctx := t.Context()
 		key := "conformance:delete"
 		if _, err := backend.Set(ctx, key, liveRecord([]byte("value")), cache.Unconditional); err != nil {
 			t.Fatal(err)
@@ -141,7 +141,7 @@ func RunBackendConformance(t *testing.T, harness BackendHarness) {
 	})
 
 	t.Run("canceled contexts reach no operation", func(t *testing.T) {
-		ctx, cancel := context.WithCancel(context.Background())
+		ctx, cancel := context.WithCancel(t.Context())
 		cancel()
 		if _, _, err := backend.Get(ctx, "conformance:context"); !errors.Is(err, context.Canceled) {
 			t.Fatalf("Get returned %v", err)
@@ -156,28 +156,28 @@ func RunBackendConformance(t *testing.T, harness BackendHarness) {
 
 	t.Run("outage errors are never flattened", func(t *testing.T) {
 		harness.MakeUnavailable(t)
-		if err := checkUnavailable(backend); err != nil {
+		if err := checkUnavailable(t.Context(), backend); err != nil {
 			t.Fatal(err)
 		}
 	})
 }
 
-func checkUnavailable(backend cache.Backend) error {
-	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+func checkUnavailable(ctx context.Context, backend cache.Backend) error {
+	ctx, cancel := context.WithTimeout(ctx, 2*time.Second)
 	_, _, err := backend.Get(ctx, "conformance:unavailable:get")
 	cancel()
 	if err == nil {
 		return fmt.Errorf("get flattened backend unavailability into a miss")
 	}
 
-	ctx, cancel = context.WithTimeout(context.Background(), 2*time.Second)
+	ctx, cancel = context.WithTimeout(ctx, 2*time.Second)
 	_, err = backend.Set(ctx, "conformance:unavailable:set", liveRecord(nil), cache.Unconditional)
 	cancel()
 	if err == nil {
 		return fmt.Errorf("set flattened backend unavailability into written=false")
 	}
 
-	ctx, cancel = context.WithTimeout(context.Background(), 2*time.Second)
+	ctx, cancel = context.WithTimeout(ctx, 2*time.Second)
 	_, err = backend.Delete(ctx, "conformance:unavailable:delete")
 	cancel()
 	if err == nil {
