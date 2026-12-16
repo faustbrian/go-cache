@@ -133,9 +133,9 @@ jobs:
         run: GOWORK="$PWD/go.work" go test -tags integration -count=1 -timeout=15m ./integration/...
 
   ci:
-    uses: faustbrian/go-library-tools/.github/workflows/library-ci.yml@aca023726e5286a485da8dbe64e6091049f71333 # v2.7.0
+    uses: faustbrian/go-library-tools/.github/workflows/library-ci.yml@2a13bb7ec37513fa95a68448a2be6eca2c6811cc # v2.9.0
     with:
-      tooling_sha: aca023726e5286a485da8dbe64e6091049f71333
+      tooling_sha: 2a13bb7ec37513fa95a68448a2be6eca2c6811cc
       source_bootstrap: false
       source_documentation: check
       public_dependencies: true
