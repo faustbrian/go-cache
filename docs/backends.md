@@ -91,12 +91,14 @@ CI runs the shared contract and adapter failure tests against Redis 7.2, 7.4,
 and 8.0, plus Valkey 9.0. Each matrix job covers standalone behavior,
 authentication, certificate-verified TLS, bounded reads, expiry, atomic
 conditions, protected publish ownership, outage errors, and client recovery.
-Docker is required locally:
+The tests live in the non-releasable `integration` module and need Docker.
+Run them from the repository root through `go.work`, so they test the
+checked-out code rather than the published release:
 
 ```sh
-make integration
-CACHE_REDIS_IMAGE=redis:7.4 make integration-redis
-CACHE_VALKEY_IMAGE=valkey/valkey:9.0 make integration-valkey
+GOWORK="$PWD/go.work" go test -tags integration -count=1 ./integration/...
+CACHE_REDIS_IMAGE=redis:7.4 GOWORK="$PWD/go.work" go test -tags integration -count=1 ./integration/redis/...
+CACHE_VALKEY_IMAGE=valkey/valkey:9.0 GOWORK="$PWD/go.work" go test -tags integration -count=1 ./integration/valkey/...
 ```
 
 Standalone is the only release-supported network topology. Supplying a native
