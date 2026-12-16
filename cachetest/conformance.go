@@ -20,9 +20,10 @@ type BackendHarness struct {
 }
 
 // RunBackendConformance exercises selected portable backend assertions. It
-// mutates fixed conformance keys, then calls MakeUnavailable last. Most live
-// calls use Background, so the backend/test runner must bound operations. This
-// is not expiry precision, race, topology or ownership-lease qualification.
+// mutates fixed conformance keys, then calls MakeUnavailable last. Live calls
+// use each subtest's t.Context(), which has no deadline, so the backend or test
+// runner must still bound operations. This is not expiry precision, race,
+// topology or ownership-lease qualification.
 func RunBackendConformance(t *testing.T, harness BackendHarness) {
 	t.Helper()
 	if harness.Backend == nil {
@@ -163,22 +164,22 @@ func RunBackendConformance(t *testing.T, harness BackendHarness) {
 }
 
 func checkUnavailable(ctx context.Context, backend cache.Backend) error {
-	ctx, cancel := context.WithTimeout(ctx, 2*time.Second)
-	_, _, err := backend.Get(ctx, "conformance:unavailable:get")
+	callCtx, cancel := context.WithTimeout(ctx, 2*time.Second)
+	_, _, err := backend.Get(callCtx, "conformance:unavailable:get")
 	cancel()
 	if err == nil {
 		return fmt.Errorf("get flattened backend unavailability into a miss")
 	}
 
-	ctx, cancel = context.WithTimeout(ctx, 2*time.Second)
-	_, err = backend.Set(ctx, "conformance:unavailable:set", liveRecord(nil), cache.Unconditional)
+	callCtx, cancel = context.WithTimeout(ctx, 2*time.Second)
+	_, err = backend.Set(callCtx, "conformance:unavailable:set", liveRecord(nil), cache.Unconditional)
 	cancel()
 	if err == nil {
 		return fmt.Errorf("set flattened backend unavailability into written=false")
 	}
 
-	ctx, cancel = context.WithTimeout(ctx, 2*time.Second)
-	_, err = backend.Delete(ctx, "conformance:unavailable:delete")
+	callCtx, cancel = context.WithTimeout(ctx, 2*time.Second)
+	_, err = backend.Delete(callCtx, "conformance:unavailable:delete")
 	cancel()
 	if err == nil {
 		return fmt.Errorf("delete flattened backend unavailability into deleted=false")

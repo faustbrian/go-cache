@@ -7,9 +7,9 @@ Versioning and keeps an Unreleased section at the top.
 
 ### Changed
 
-- `cachetest.RunBackendConformance` runs each backend call with its
-  subtest's `t.Context()` instead of `context.Background()`, so the backend
-  receives a context that is canceled when the subtest ends.
+- `cachetest.RunBackendConformance` derives each backend call's context from
+  its subtest's `t.Context()` instead of `context.Background()`, so the
+  backend receives a context that is canceled when the subtest ends.
 
 ## [4.3.1] - 2026-12-15
 
