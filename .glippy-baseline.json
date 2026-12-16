@@ -86,6 +86,62 @@
       "count": 1
     },
     {
+      "rule_id": "context/no-background",
+      "path": "cache.go",
+      "message_key": "nobackground",
+      "source_fingerprint": "7219d7cb3ee6ca469cc9031af3f485b3b9ee176c4c39b03665c31dbc33b0d0c9",
+      "count": 1
+    },
+    {
+      "rule_id": "context/no-background",
+      "path": "cache.go",
+      "message_key": "nobackground",
+      "source_fingerprint": "d051c73981e48b0cb0fd42065956dd0d3fd4899e83f08d12da53cee3f84be32f",
+      "count": 1
+    },
+    {
+      "rule_id": "context/no-background",
+      "path": "cache.go",
+      "message_key": "nobackground",
+      "source_fingerprint": "f4b6b2dd72c0339869de47a7f40132fe6761dcea53a9e10b52fd97389ace518a",
+      "count": 1
+    },
+    {
+      "rule_id": "context/no-stored-context",
+      "path": "cache.go",
+      "message_key": "nostoredcontext",
+      "source_fingerprint": "a0f7e211a6fd946651a1e6cff3f1e15b939512634a15f1f9bf67f2041ff54e73",
+      "count": 1
+    },
+    {
+      "rule_id": "context/no-stored-context",
+      "path": "cache.go",
+      "message_key": "nostoredcontext",
+      "source_fingerprint": "a7a9ac0cd4b0528bec1bfaa6a0a2a6b564da814169081343a3247ecbddccf8f2",
+      "count": 1
+    },
+    {
+      "rule_id": "context/no-stored-context",
+      "path": "cache.go",
+      "message_key": "nostoredcontext",
+      "source_fingerprint": "cf0284460952d6a135d238889d8f1fa7f8b06c244e839a5209a60f6eb1608f4c",
+      "count": 1
+    },
+    {
+      "rule_id": "context/no-background",
+      "path": "cachetest/conformance.go",
+      "message_key": "nobackground",
+      "source_fingerprint": "190d48bbcf3cb06698ae8eac9c3f972a4a680681b650e63848eb6168e05906f1",
+      "count": 3
+    },
+    {
+      "rule_id": "context/no-background",
+      "path": "cachetest/conformance.go",
+      "message_key": "nobackground",
+      "source_fingerprint": "1c4843b6edd951e7106d680110f6fb123e6f854f1cfa7d6fe198a58bdeafeb6c",
+      "count": 7
+    },
+    {
       "rule_id": "nil-flow",
       "path": "example_test.go",
       "message_key": "nil-dereference",
