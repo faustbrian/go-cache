@@ -2,8 +2,6 @@
 
 [![CI](https://github.com/faustbrian/go-cache/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/faustbrian/go-cache/actions/workflows/ci.yml)
 [![CodeQL](https://img.shields.io/badge/CodeQL-required-blue)](https://github.com/faustbrian/go-cache/actions/workflows/ci.yml)
-[![Coverage](https://img.shields.io/badge/coverage-risk_selected-blue)](CONTRIBUTING.md#verification)
-[![Mutation](https://img.shields.io/badge/mutation-optional_local%2Fselected_scheduled-blue)](CONTRIBUTING.md#verification)
 [![Documentation](https://img.shields.io/badge/docs-checked_in_CI-blue)](docs/)
 [![Go Reference](https://pkg.go.dev/badge/github.com/faustbrian/go-cache/v4.svg)](https://pkg.go.dev/github.com/faustbrian/go-cache/v4)
 [![Release](https://img.shields.io/github/v/release/faustbrian/go-cache?sort=semver)](https://github.com/faustbrian/go-cache/releases)
@@ -23,10 +21,6 @@ contract.
 V4 is the current major. Upgrading from an earlier major follows the
 [migration guide](docs/migration.md), including v3's adoption of go-redis
 v9.22's expanded custom-client interface.
-For ecosystem-wide selection and ownership guidance, see the versioned
-[Golib ecosystem index](https://github.com/faustbrian/go-library-tools/tree/v2.1.3/docs/ecosystem)
-and its
-[Persistence and durability family](https://github.com/faustbrian/go-library-tools/blob/v2.1.3/docs/ecosystem/design-language.md#package-families-and-selection).
 
 ## Install
 
@@ -172,12 +166,9 @@ operations, adoption, compatibility, and security guidance.
 Development and verification guidance is in
 [CONTRIBUTING.md](CONTRIBUTING.md).
 Start with untagged `go test ./...` for deterministic tests and fuzz seeds.
-The bounded Make gates retain manifest-selected Redis/Valkey services and
-integration tags as well as focused loader/shutdown race assertions; they are
-not a Docker-free substitute for direct Go tests. The live-server adapter tests
+`scripts/check.sh` runs the same checks as CI. The live-server adapter tests
 live in the non-releasable `integration` module, so the cache module does not
-require `testcontainers`. Mutation is optional local
-or scheduled assurance, not a PR prerequisite.
+require `testcontainers`; they need Docker and the `integration` build tag.
 
 ## License
 
@@ -186,8 +177,3 @@ MIT. See [LICENSE](LICENSE).
 ## Documentation navigation
 
 [Complete documentation map](docs/README.md#complete-documentation-map) · [Current source package map](docs/package-map.md)
-
-Use the [versioned ecosystem entry](https://github.com/faustbrian/go-library-tools/tree/v2.1.3/docs/ecosystem) for package
-selection. The [frozen compatibility cohort](https://github.com/faustbrian/go-library-tools/blob/v1.8.4/docs/ecosystem/compatibility-sets.md)
-is separate from current package releases and unpublished source changes.
-Adopting them does not silently update that cohort.
