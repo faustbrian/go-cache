@@ -10,6 +10,13 @@ Versioning and keeps an Unreleased section at the top.
 - `cachetest.RunBackendConformance` derives each backend call's context from
   its subtest's `t.Context()` instead of `context.Background()`, so the
   backend receives a context that is canceled when the subtest ends.
+- Run CI with this repository's own `scripts/check.sh` and standard tools
+  pinned in `tools/go.mod`: `go vet`, tests (race-enabled for the root
+  module), glippy, govulncheck, gosec, gitleaks and apidiff, plus the Redis
+  and Valkey integration tests against the checked-out code. The repository
+  no longer depends on go-library-tools; `.golib.yaml`, `modules.json`,
+  `packages.json`, the Makefiles, the cspell setup, the API text baselines
+  and the `.verification` evidence are removed.
 
 ## [4.3.1] - 2026-12-15
 

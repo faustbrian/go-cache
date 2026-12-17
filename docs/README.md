@@ -1,6 +1,6 @@
 # Documentation
 
-[Repository entry](../README.md) · [Versioned ecosystem](https://github.com/faustbrian/go-library-tools/tree/v2.1.3/docs/ecosystem)
+[Repository entry](../README.md)
 
 ## Getting started
 
@@ -49,6 +49,5 @@
 - [Operations guide](operations.md) — `docs/operations.md`
 - [Package map](package-map.md) — `docs/package-map.md`
 - [Performance](performance.md) — `docs/performance.md`
-- [Source documentation audit](source-documentation-audit.md) — `docs/source-documentation-audit.md`
 - [Threat model and risk register](threat-model.md) — `docs/threat-model.md`
 - [Troubleshooting](troubleshooting.md) — `docs/troubleshooting.md`

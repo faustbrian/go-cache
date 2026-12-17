@@ -5,151 +5,149 @@ on:
   push:
     branches: [main]
   schedule:
-    - cron: '17 3 * * *'
+    - cron: '17 3 * * 1'
   workflow_dispatch:
-    inputs:
-      diagnose_cache_fuzz:
-        description: Temporarily measure cold fuzz phases at the held immutable candidate
-        required: false
-        default: false
-        type: boolean
-      release_dry_run:
-        description: Run the stable release rehearsal
-        required: false
-        default: false
-        type: boolean
 
 permissions:
   contents: read
-  security-events: write
+
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
-  fuzz-diagnostic:
-    name: Temporary cold fuzz phase diagnostic
-    if: github.event_name == 'workflow_dispatch' && inputs.diagnose_cache_fuzz == true
+  check:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        with:
+          go-version-file: .go-version
+      - run: scripts/check.sh
+      - name: Integration tests
+        # Starts Redis and Valkey containers through testcontainers. Runs
+        # through go.work so the integration module tests this change, not
+        # the cache release pinned in its go.mod.
+        env:
+          CACHE_REDIS_IMAGE: redis:8.6.4-alpine
+          CACHE_VALKEY_IMAGE: valkey/valkey:9.1.0-alpine
+        run: GOWORK="$PWD/go.work" go test -tags=integration -count=1 -timeout=15m ./integration/...
+      - name: Documentation check
+        run: |
+          go test -run='^Example' ./...
+          go list -f '{{if .GoFiles}}{{.ImportPath}}{{end}}' ./... | xargs -n 1 go doc >/dev/null
+      - name: Fuzz smoke
+        run: |
+          for target in FuzzKeySpace FuzzJSONCodec FuzzPayloadVersions FuzzOptionCombinations; do
+            go test -run='^$' -fuzz="^${target}\$" -fuzztime=10000x -timeout=2m .
+          done
+          go test -run='^$' -fuzz='^FuzzDecode$' -fuzztime=10000x -timeout=2m ./internal/wire
+          go test -run='^$' -fuzz='^FuzzBackendConformanceOperations$' -fuzztime=10000x -timeout=2m ./adapters/memory
+
+  secrets:
     runs-on: ubuntu-24.04
     timeout-minutes: 10
-    permissions:
-      contents: read
-    env:
-      GOENV: 'off'
-      GOWORK: 'off'
-      GOTOOLCHAIN: local
-      CGO_ENABLED: '1'
-      GOPROXY: https://proxy.golang.org
-      GOSUMDB: sum.golang.org
-      GOPRIVATE: ''
-      GONOPROXY: ''
-      GONOSUMDB: ''
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: 016dfb9504e5398972312a5d6785550d7ed3b24e
+          fetch-depth: 0
           persist-credentials: false
-      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
         with:
-          go-version: '1.27.2'
-          cache: false
-      - name: Measure unchanged cold and warm phases
+          go-version-file: .go-version
+      - name: gitleaks
+        env:
+          GOWORK: 'off'
+          BASE: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.sha || github.event_name == 'push' && github.event.before || '' }}
         run: |
-          set -euo pipefail
-          test "$(git rev-parse HEAD)" = 016dfb9504e5398972312a5d6785550d7ed3b24e
-          task="$(mktemp -d "${RUNNER_TEMP}/cache-fuzz-phase.XXXXXX")"
-          printf 'CACHE_FUZZ_DIAGNOSTIC_ROOT=%s\n' "${task}" >>"${GITHUB_ENV}"
-          cleanup() {
-            result=$?
-            trap - EXIT
-            chmod -R u+w "${task}" || result=1
-            find "${task}" -depth -delete || result=1
-            exit "${result}"
-          }
-          trap cleanup EXIT
-          mkdir -m700 "${task}/cache" "${task}/mod" "${task}/tmp"
-          export GOCACHE="${task}/cache" GOMODCACHE="${task}/mod" GOTMPDIR="${task}/tmp"
-          go version
-          phase() {
-            label="$1"; budget="$2"; shift 2
-            started=$SECONDS
-            if timeout --signal=TERM --kill-after=5s "${budget}s" "$@" 2>&1 | tail -c65536; then
-              result=0
-            else
-              result=$?
-            fi
-            printf '\nphase=%s elapsed=%ss exit=%s\n' "${label}" "$((SECONDS-started))" "${result}"
-            return "${result}"
-          }
-          phase ordinary-root 180 go test -tags=integration . -count=1 -timeout=20m
-          phase exact-listing 60 go test -tags=integration . -run='^$' -list='^FuzzKeySpace$' -count=1 -timeout=15s -p=1
-          cold_result=0
-          phase cold-active 60 go test -x -tags=integration . -count=1 -timeout=15s -run='^$' -fuzz='^FuzzKeySpace$' -fuzztime=2s -parallel=2 -p=1 || cold_result=$?
-          if [[ "${cold_result}" != 0 ]]; then
-            phase partial-cache-active 60 go test -x -tags=integration . -count=1 -timeout=15s -run='^$' -fuzz='^FuzzKeySpace$' -fuzztime=2s -parallel=2 -p=1 || true
+          # Scan only the new commits when the base is known and reachable;
+          # otherwise scan the full history.
+          range=()
+          if [[ -n "$BASE" && "$BASE" != 0000000000000000000000000000000000000000 ]] && git cat-file -e "$BASE^{commit}" 2>/dev/null; then
+            range=(--log-opts="$BASE..HEAD")
           fi
-          exit "${cold_result}"
-      - name: Remove interrupted diagnostic cache
-        if: always()
-        run: |
-          set -euo pipefail
-          if [[ -z "${CACHE_FUZZ_DIAGNOSTIC_ROOT:-}" ]]; then exit 0; fi
-          case "${CACHE_FUZZ_DIAGNOSTIC_ROOT}" in
-            "${RUNNER_TEMP}"/cache-fuzz-phase.*/*) exit 1 ;;
-            "${RUNNER_TEMP}"/cache-fuzz-phase.*) ;;
-            *) exit 1 ;;
-          esac
-          [[ ! -L "${CACHE_FUZZ_DIAGNOSTIC_ROOT}" ]]
-          if [[ -d "${CACHE_FUZZ_DIAGNOSTIC_ROOT}" ]]; then
-            chmod -R u+w "${CACHE_FUZZ_DIAGNOSTIC_ROOT}"
-            find "${CACHE_FUZZ_DIAGNOSTIC_ROOT}" -depth -delete
-          fi
-          test ! -e "${CACHE_FUZZ_DIAGNOSTIC_ROOT}"
+          go tool -modfile=tools/go.mod gitleaks git --config=.gitleaks.toml --redact --no-banner "${range[@]}" .
 
-  integration-workspace:
-    name: Integration against this change
+  api:
+    # A pull request whose title marks a breaking change (for example
+    # "feat!: ...") skips the comparison, for a planned major version. The
+    # title is read when CI runs, so set it before pushing; editing it later
+    # takes effect on the next push.
+    if: github.event_name == 'pull_request'
     runs-on: ubuntu-24.04
-    timeout-minutes: 20
-    permissions:
-      contents: read
-    env:
-      GOENV: 'off'
-      GOTOOLCHAIN: local
-      GOPROXY: https://proxy.golang.org
-      GOSUMDB: sum.golang.org
-      GOPRIVATE: ''
-      GONOPROXY: ''
-      GONOSUMDB: ''
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        with:
+          go-version-file: .go-version
+      - env:
+          API_BASE: ${{ github.event.pull_request.base.sha }}
+          TITLE: ${{ github.event.pull_request.title }}
+        run: |
+          if [[ "$TITLE" =~ ^[a-z]+(\([^\)]*\))?!: ]]; then
+            echo "breaking change declared in the title; skipping the API comparison"
+            exit 0
+          fi
+          scripts/check.sh api
+
+  dependency-review:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+      - uses: actions/dependency-review-action@a1d282b36b6f3519aa1f3fc636f609c47dddb294 # v5.0.0
         with:
-          go-version: '1.27.5'
-          cache: false
-      # The shared workflow runs every module with GOWORK=off, so the
-      # integration module there tests the published cache release. This job
-      # runs it through go.work against the code in this change, with the
-      # Redis and Valkey servers that its tests start through Docker.
-      - name: Run the integration module in workspace mode
-        run: GOWORK="$PWD/go.work" go test -tags integration -count=1 -timeout=15m ./integration/...
+          fail-on-severity: low
+          license-check: true
+          vulnerability-check: true
 
-  ci:
-    uses: faustbrian/go-library-tools/.github/workflows/library-ci.yml@2e4cbadf9ff46cd170548f9374eeecb19b898749 # v2.13.0
-    with:
-      tooling_sha: 2e4cbadf9ff46cd170548f9374eeecb19b898749
-      source_bootstrap: false
-      source_documentation: check
-      public_dependencies: true
-      release_dry_run: ${{ inputs.release_dry_run || false }}
+  codeql:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    permissions:
+      contents: read
+      security-events: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        with:
+          go-version-file: .go-version
+      - uses: github/codeql-action/init@2892aa5e19bbd11bc0cff5427e3b750a04d9e3c2 # v4
+        with:
+          languages: go
+          build-mode: manual
+          queries: security-extended,security-and-quality
+      - run: scripts/check.sh build
+      - uses: github/codeql-action/analyze@2892aa5e19bbd11bc0cff5427e3b750a04d9e3c2 # v4
 
+  # The branch ruleset requires this one check, so jobs can change without
+  # touching the ruleset. Skipped jobs (api and dependency-review outside pull
+  # requests) count as passing.
   required:
     name: Required
     if: always()
-    needs: [ci, integration-workspace]
+    needs: [check, secrets, api, dependency-review, codeql]
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
-      - name: Require shared workflow and workspace integration
-        env:
-          CI_RESULT: ${{ needs.ci.result }}
-          INTEGRATION_RESULT: ${{ needs.integration-workspace.result }}
-        run: test "${CI_RESULT}" = success && test "${INTEGRATION_RESULT}" = success
+      - env:
+          RESULTS: ${{ join(needs.*.result, ' ') }}
+        run: |
+          for result in $RESULTS; do
+            if [[ "$result" != success && "$result" != skipped ]]; then
+              echo "a required job finished as $result" >&2
+              exit 1
+            fi
+          done
