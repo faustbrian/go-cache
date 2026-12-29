@@ -5,11 +5,14 @@ Versioning and keeps an Unreleased section at the top.
 
 ## [Unreleased]
 
+## [4.5.0] - 2026-12-29
+
 ### Added
 
 - `refresh.NewLookup` shares a read without admitting its result. Each
   caller can finish its own work before storing a value with an absolute
   deadline. Pending reads and stored records have independent budgets.
+  [Commit](https://github.com/faustbrian/go-cache/commit/3971598b5a6c89f43c50c758cd45d9c9edafdcc2)
 
 ## [4.4.0] - 2026-12-29
 
@@ -347,7 +350,8 @@ Versioning and keeps an Unreleased section at the top.
 - Keep backend conformance failure messages compatible with standard Go error
   style so strict static analysis remains clean for downstream test suites.
 
-[Unreleased]: https://github.com/faustbrian/go-cache/compare/v4.4.0...HEAD
+[Unreleased]: https://github.com/faustbrian/go-cache/compare/v4.5.0...HEAD
+[4.5.0]: https://github.com/faustbrian/go-cache/compare/v4.4.0...v4.5.0
 [4.4.0]: https://github.com/faustbrian/go-cache/compare/v4.3.1...v4.4.0
 [4.3.1]: https://github.com/faustbrian/go-cache/compare/v4.3.0...v4.3.1
 [4.3.0]: https://github.com/faustbrian/go-cache/compare/v4.2.0...v4.3.0
