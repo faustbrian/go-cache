@@ -2,8 +2,8 @@
 
 [Documentation index](README.md) · [Repository entry](../README.md)
 
-The module requires Go 1.27.0 or newer. CI uses the patched Go 1.27.3
-toolchain; focused compatibility checks also cover the Go 1.27.0 minimum.
+The module requires Go 1.27.0 or newer. CI selects the toolchain
+from `.go-version`.
 
 Before `v1.0.0`, minor releases may change public APIs with changelog and
 migration notes. Starting with `v1`, SemVer applies to:
@@ -18,11 +18,12 @@ migration notes. Starting with `v1`, SemVer applies to:
 - portable deadlines and their wall-clock interpretation;
 - metric names, units, and label sets.
 
-The immutable released-v1, released-v2 and released-v3 API snapshots are
-retained at `api/v1-baseline.txt`, `api/v2-baseline.txt` and
-`api/v3-baseline.txt`. The active v4 source is checked against
-`api/v4-baseline.txt`; each major has an independent baseline because
-its documented incompatible contracts have a distinct module identity.
+Each major version has its own import path. The current module no longer
+ships API text snapshots. To compare it with a released v4 commit, run
+`API_BASE=<commit> scripts/check.sh api` from the repository root in a
+checkout that contains both revisions. The check reports incompatible
+public API changes. Pull requests use the base commit for that comparison.
+
 Version 3 retains the Redis configuration's SDK `UniversalClient` type while
 adopting its expanded v9.22 method set. This changes the accepted custom-client
 contract and therefore requires a major version, not merely because the SDK

@@ -5,17 +5,21 @@ Versioning and keeps an Unreleased section at the top.
 
 ## [Unreleased]
 
+## [4.4.0] - 2026-12-29
+
 ### Added
 
 - The `refresh` package shares one synchronous load per key using the
   initiating caller's context. Callers can stop waiting independently.
   Results are local to the instance and only retained before their deadline.
+  [3cad59598d](https://github.com/faustbrian/go-cache/commit/3cad59598d82548bb483567af25fa8ad1b822b8d)
 
 ### Changed
 
 - `cachetest.RunBackendConformance` derives each backend call's context from
   its subtest's `t.Context()` instead of `context.Background()`, so the
   backend receives a context that is canceled when the subtest ends.
+  [176f6a75b2](https://github.com/faustbrian/go-cache/commit/176f6a75b283d72b3a3bb8377a687e5579bda859)
 - Run CI with this repository's own `scripts/check.sh` and standard tools
   pinned in `tools/go.mod`: `go vet`, tests (race-enabled for the root
   module), glippy, govulncheck, gosec, gitleaks and apidiff, plus the Redis
@@ -23,6 +27,17 @@ Versioning and keeps an Unreleased section at the top.
   no longer depends on go-library-tools; `.golib.yaml`, `modules.json`,
   `packages.json`, the Makefiles, the cspell setup, the API text baselines
   and the `.verification` evidence are removed.
+  [1511de1fda](https://github.com/faustbrian/go-cache/commit/1511de1fda0a3b09d411b68645408adadca69d29)
+
+### Maintenance
+
+- Correct the documented commands for integration tests, coverage and
+  benchmarks. [4a045a716e](https://github.com/faustbrian/go-cache/commit/4a045a716ebf0323ada584a4e10df3ae78efed04)
+- Update the former CI tools through v2.13.0 before switching to the
+  repository scripts. These updates do not change the public module.
+  [3f8485d054](https://github.com/faustbrian/go-cache/commit/3f8485d05494788494b83d75e0e24d085d42ec5e),
+  [febe00c312](https://github.com/faustbrian/go-cache/commit/febe00c3128cf0fc2810e52ba308c2ef54c2ce41),
+  [cfe8ab2130](https://github.com/faustbrian/go-cache/commit/cfe8ab21300aecc02e8676a9335de206484fcc9e)
 
 ## [4.3.1] - 2026-12-15
 
@@ -326,7 +341,8 @@ Versioning and keeps an Unreleased section at the top.
 - Keep backend conformance failure messages compatible with standard Go error
   style so strict static analysis remains clean for downstream test suites.
 
-[Unreleased]: https://github.com/faustbrian/go-cache/compare/v4.3.1...HEAD
+[Unreleased]: https://github.com/faustbrian/go-cache/compare/v4.4.0...HEAD
+[4.4.0]: https://github.com/faustbrian/go-cache/compare/v4.3.1...v4.4.0
 [4.3.1]: https://github.com/faustbrian/go-cache/compare/v4.3.0...v4.3.1
 [4.3.0]: https://github.com/faustbrian/go-cache/compare/v4.2.0...v4.3.0
 [4.2.0]: https://github.com/faustbrian/go-cache/compare/v4.1.0...v4.2.0

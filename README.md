@@ -25,7 +25,7 @@ v9.22's expanded custom-client interface.
 ## Install
 
 ```sh
-go get github.com/faustbrian/go-cache/v4@v4.3.1
+go get github.com/faustbrian/go-cache/v4@v4.4.0
 ```
 
 Go 1.27.0 or newer is required.
