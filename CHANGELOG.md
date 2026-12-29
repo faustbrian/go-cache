@@ -5,6 +5,15 @@ Versioning and keeps an Unreleased section at the top.
 
 ## [Unreleased]
 
+## [4.6.0] - 2026-12-29
+
+### Added
+
+- `refresh.NewPool` admits a new key even when every retained key is
+  busy. Evicted loads still return to their callers. Callers can choose
+  whether waiters share failures and short-lived results.
+  [Commit](https://github.com/faustbrian/go-cache/commit/08c2a20b2f9f3b365f53729d09ef0c084fd7014c)
+
 ## [4.5.0] - 2026-12-29
 
 ### Added
