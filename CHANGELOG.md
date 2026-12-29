@@ -5,6 +5,12 @@ Versioning and keeps an Unreleased section at the top.
 
 ## [Unreleased]
 
+### Added
+
+- `refresh.NewLookup` shares a read without admitting its result. Each
+  caller can finish its own work before storing a value with an absolute
+  deadline. Pending reads and stored records have independent budgets.
+
 ## [4.4.0] - 2026-12-29
 
 ### Added

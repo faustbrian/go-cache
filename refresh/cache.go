@@ -68,10 +68,7 @@ func New[K comparable, V any](limit int, now func() time.Time) (*Cache[K, V], er
 // callers own request concurrency limits.
 func (c *Cache[K, V]) Get(ctx context.Context, key K, load func(context.Context) (V, time.Time, error)) (V, error) {
 	var zero V
-	if keyValue := reflect.ValueOf(key); keyValue.IsValid() && !keyValue.Comparable() {
-		return zero, ErrInvalidKey
-	}
-	if key != key {
+	if !validKey(key) {
 		return zero, ErrInvalidKey
 	}
 	now := c.now()
@@ -79,12 +76,7 @@ func (c *Cache[K, V]) Get(ctx context.Context, key K, load func(context.Context)
 	if current := c.entries[key]; current != nil {
 		if !current.ready() {
 			c.mu.Unlock()
-			select {
-			case <-current.done:
-				return current.value, current.err
-			case <-ctx.Done():
-				return zero, ctx.Err()
-			}
+			return current.wait(ctx)
 		}
 		if current.until.After(now) {
 			c.mu.Unlock()
@@ -107,6 +99,24 @@ func (c *Cache[K, V]) Get(ctx context.Context, key K, load func(context.Context)
 	}
 	pending.value, pending.err = value, err
 	return value, err
+}
+
+func validKey[K comparable](key K) bool {
+	keyValue := reflect.ValueOf(key)
+	if keyValue.IsValid() && !keyValue.Comparable() {
+		return false
+	}
+	return key == key
+}
+
+func (e *entry[V]) wait(ctx context.Context) (V, error) {
+	select {
+	case <-e.done:
+		return e.value, e.err
+	case <-ctx.Done():
+		var zero V
+		return zero, ctx.Err()
+	}
 }
 
 func (e *entry[V]) ready() bool {
