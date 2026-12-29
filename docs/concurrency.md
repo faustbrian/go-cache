@@ -20,6 +20,30 @@ load is never evicted. If all slots are active, new keys get `refresh.ErrFull`.
 Unlike the backend API, the caller is responsible for sanitizing errors and
 panics and bounding any external work.
 
+### Admission after the load
+
+Use [`NewLookup`](../refresh/lookup.go) when a caller must complete its own
+work before a value can be reused. For example, two callers can share a
+read while each independently checks the result and writes an observation.
+A successful loader does **not** make its result a hit. Both callers get
+`hit == false`; either may store the value after its observation succeeds.
+A third caller arriving between completion and storage can load again.
+Use `New` instead when the loader alone decides expiry and reuse.
+
+Pass the decision time to `Get` and compute the absolute deadline from that
+same instant. Do not store hits again: that can extend the reuse window.
+The last store wins, even if it came from an older request. This is not a
+version fence or immediate invalidation. Do not share mutable results or
+cross trust boundaries. Loaders own their deadlines and error contents.
+
+The limit applies separately to stored values and to distinct shared
+loads. At most twice that many keys can be held by the lookup. A new key
+beyond the active limit calls the loader directly rather than failing or
+displacing a pending read. This fallback does not limit concurrency:
+apply request admission before lookup. Completed values can remain in
+memory until accessed or displaced. Evicting the earliest deadline scans
+stored entries under the lock; size the limit for the expected churn.
+
 ## Backend loading
 
 `GetOrLoad` coalesces work by the fully encoded backend key. Coalescing is

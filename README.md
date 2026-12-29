@@ -101,6 +101,10 @@ first caller must run the load under its own deadline and other callers
 must observe the same outcome. No backend or background worker is involved.
 Unlike `GetOrLoad`, errors and values pass directly between callers. Use
 only within one trust boundary, with safe errors and immutable results.
+If a successful read alone is not enough to retain a value, use
+[`refresh.NewLookup`](refresh/lookup.go). Check the result for every
+caller, then call `Store` only on an approved miss. A hit does not slide
+the deadline.
 See [refresh ownership](docs/concurrency.md#caller-owned-refresh).
 
 ## Adopting v4
