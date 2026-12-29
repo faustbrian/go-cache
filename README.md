@@ -94,6 +94,15 @@ caching limits. `Remember` caches every loaded value as found; use `GetOrLoad`
 to cache absence, set a per-entry expiry or read `Result.State`. Tests can use
 `cachetest.NewMemory[K, V](t)` for a ready in-memory cache.
 
+## Synchronous local refresh
+
+Use [refresh](refresh/cache.go) for bounded, in-process values when the
+first caller must run the load under its own deadline and other callers
+must observe the same outcome. No backend or background worker is involved.
+Unlike `GetOrLoad`, errors and values pass directly between callers. Use
+only within one trust boundary, with safe errors and immutable results.
+See [refresh ownership](docs/concurrency.md#caller-owned-refresh).
+
 ## Adopting v4
 
 V4 is the current major; v3.0.0 and v2.0.0 remain published. The

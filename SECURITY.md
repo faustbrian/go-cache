@@ -27,6 +27,12 @@ Backend, loader, key-encoder, and codec diagnostics are redacted from public
 error text and concrete `errors.As` traversal; stable `errors.Is` identities
 remain available for control flow.
 
+The standalone `refresh` package is a same-trust, in-process boundary, not
+a backend. It shares the loader's result **including concrete errors** and
+does not recover the leader's panic. Loaders must supply safe diagnostics.
+Use opaque, fully scoped keys and enforce caller concurrency and size bounds.
+Expiration stops reuse, not memory retention or secure erasure.
+
 The versioned [threat model and risk register](docs/threat-model.md) records
 trust boundaries, mitigations, accepted residual risks, and review triggers.
 

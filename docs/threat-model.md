@@ -60,6 +60,18 @@ Trust boundaries:
 6. **Lease owner to Valkey:** owner/token/storage-key triples are checked in one
    server-side script before guarded cache publication.
 
+### Caller-owned local refresh
+
+The synchronous `refresh` package does not cross the backend, telemetry or
+cache-owned worker boundaries. Unlike `GetOrLoad`, it shares original errors
+within a trusted group. The caller must bound and sanitize callbacks, enforce
+input size and waiter admission, and isolate keys. A stuck callback consumes
+one slot until it exits. No cache-owned goroutine outlives the caller.
+The key limit includes active calls. Abnormal exits wake followers with
+`ErrAborted` without exposing panic data to them. Deadlines prevent reuse,
+not physical erasure. Revisit these assumptions before adding external storage,
+observation or background work to this package.
+
 ## Risk register
 
 Severity reflects package impact with documented deployment assumptions.
