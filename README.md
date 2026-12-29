@@ -107,6 +107,13 @@ caller, then call `Store` only on an approved miss. A hit does not slide
 the deadline.
 See [refresh ownership](docs/concurrency.md#caller-owned-refresh).
 
+Use [`refresh.NewPool`](refresh/pool.go) for a bounded set of rotating
+values when a new key must still load even if every key is busy. An
+evicted load can finish for its existing callers but cannot overwrite
+its replacement. Choose whether waiters share failures and short-lived
+values or take turns retrying. In a pool a zero deadline means no
+expiry. Use the current time to return a value without retaining it.
+
 ## Adopting v4
 
 V4 is the current major; v3.0.0 and v2.0.0 remain published. The
