@@ -2,6 +2,26 @@
 
 [Documentation index](README.md) · [Repository entry](../README.md)
 
+## Caller-owned refresh
+
+The separate [refresh package](../refresh/cache.go) shares typed values
+without a backend or a service lifecycle. Use `refresh.New` per client or
+trust boundary. Partition on every input that changes the result. Provide a
+bounded loader and a stable clock, and cap input size and request concurrency.
+A canceled waiter stops waiting; leader cancellation reaches the loader, and
+its returned outcome goes to the remaining waiters. No background retries run.
+Do not recursively request the same key inside the loader.
+
+A failed or immediately expired load still answers its flight. Zero expiry
+means no reuse. A later request can start a new load. Idle entries are
+evicted by earliest expiry when space is needed; expired data can therefore
+remain in memory until reuse, eviction or disposal of the cache. An active
+load is never evicted. If all slots are active, new keys get `refresh.ErrFull`.
+Unlike the backend API, the caller is responsible for sanitizing errors and
+panics and bounding any external work.
+
+## Backend loading
+
 `GetOrLoad` coalesces work by the fully encoded backend key. Coalescing is
 process-local; it is not a distributed lock and does not promise exactly-once
 loading across processes.

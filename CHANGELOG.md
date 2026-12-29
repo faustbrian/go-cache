@@ -5,6 +5,12 @@ Versioning and keeps an Unreleased section at the top.
 
 ## [Unreleased]
 
+### Added
+
+- The `refresh` package shares one synchronous load per key using the
+  initiating caller's context. Callers can stop waiting independently.
+  Results are local to the instance and only retained before their deadline.
+
 ### Changed
 
 - `cachetest.RunBackendConformance` derives each backend call's context from
